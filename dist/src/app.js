@@ -318,7 +318,8 @@ $("next").onclick = () => {
     start();
   }
 };
-$("apply-seed").onclick = () => {
+$("seed-form").onsubmit = (event) => {
+  event.preventDefault();
   try {
     seed = cleanSeed($("seed").value);
     stage = 1;

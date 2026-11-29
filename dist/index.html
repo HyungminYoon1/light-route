@@ -28,11 +28,11 @@
         <progress id="campaign-meter" max="18" value="0" aria-label="현재 코드의 완료 단계 수"></progress>
         <div id="levels" class="levels" role="group" aria-label="단계 선택, 세 단계마다 새 장"></div>
         <label for="seed">퍼즐 코드</label>
-        <div class="seed-row">
-          <input id="seed" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" /><button id="apply-seed">
+        <form id="seed-form" class="seed-row">
+          <input id="seed" enterkeyhint="go" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" /><button id="apply-seed" type="submit">
             시작
           </button>
-        </div>
+        </form>
         <label for="mode">진행 방식</label>
         <select id="mode"><option value="practice">연습</option><option value="limited">제한 이동</option></select>
         <label for="recent">최근 코드</label>

@@ -118,7 +118,7 @@ async function primary(){
   await page.locator("#reset").click();const decoy=run.pieces.findIndex(p=>p.decoy);
   for(let i=0;i<plan.budget;i++)await cell(decoy).click();
   check("budget exhaustion locks hint",await page.locator("#hint").isDisabled(),true);check("budget failure earns no new result",await page.locator("#result").isVisible(),false);
-  await page.locator("#reset").click();await page.locator("#seed").fill("<bad>");await page.locator("#apply-seed").click();check("invalid code preserves moves",await text("moves"),"00");check("invalid code visible", (await text("notice")).includes("1–40"),true);
+  await page.locator("#reset").click();await page.locator("#seed").fill("<bad>");await page.locator("#seed").press("Enter");check("invalid code preserves moves",await text("moves"),"00");check("invalid code visible", (await text("notice")).includes("1–40"),true);
  }
 }
 async function negativeStorage(){
