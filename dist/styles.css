@@ -551,3 +551,6 @@ footer {
     animation: none !important;
   }
 }
+
+footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; }
+.lab-return { display: inline-flex; align-items: center; min-height: 44px; font: 600 12px/1.4 system-ui, sans-serif; letter-spacing: normal; color: #425872; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
