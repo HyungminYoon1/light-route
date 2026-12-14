@@ -1,14 +1,45 @@
-import { MAX_STORAGE_BYTES, emptyStore, normalizeStore } from "./session.js";
+import { MAX_STORAGE_BYTES, emptyStore, normalizeStore, rememberRun } from "./session.js";
 
 export const SESSION_KEY = "light-route-session-v1";
-export function readStore(storage) {
-  try {
-    storage ??= globalThis.localStorage;
+// Reuse the last validated replay set only while its serialized value is identical.
+export function openSession(device) {
+  let baseline, cache;
+  function latest() {
+    const storage = device ?? globalThis.localStorage;
     const raw = storage.getItem(SESSION_KEY);
-    if (!raw || raw.length > MAX_STORAGE_BYTES || new TextEncoder().encode(raw).length > MAX_STORAGE_BYTES) return emptyStore();
-    return normalizeStore(JSON.parse(raw));
-  } catch { return emptyStore(); }
+    if (raw === baseline && cache) return cache;
+    let next;
+    if (raw === null) next = emptyStore();
+    else {
+      if (raw.length > MAX_STORAGE_BYTES || new TextEncoder().encode(raw).length > MAX_STORAGE_BYTES) return null;
+      const parsed = JSON.parse(raw), expected = emptyStore();
+      if (parsed?.schema !== expected.schema || parsed.version !== expected.version ||
+          parsed.rulesVersion !== expected.rulesVersion || !Array.isArray(parsed.recent) ||
+          !Array.isArray(parsed.records)) return null;
+      next = normalizeStore(parsed);
+    }
+    baseline = raw;
+    cache = next;
+    return cache;
+  }
+  return {
+    read() {
+      try { return latest() ?? emptyStore(); } catch { return emptyStore(); }
+    },
+    save(run) {
+      try {
+        const current = latest();
+        if (!current) return null;
+        const next = rememberRun(current, run);
+        if (!writeStore(next, device)) return null;
+        baseline = JSON.stringify(next);
+        cache = next;
+        return next;
+      } catch { return null; }
+    },
+  };
 }
+export function readStore(storage) { return openSession(storage).read(); }
 export function writeStore(store, storage) {
   try {
     storage ??= globalThis.localStorage;

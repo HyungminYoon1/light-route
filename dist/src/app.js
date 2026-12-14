@@ -14,13 +14,14 @@ import {
   trace,
   puzzleScore,
 } from "./model.js";
-import { createRun, applyAction, restoreRun, runStatus, rememberRun, emptyStore,
+import { createRun, applyAction, restoreRun, runStatus, emptyStore,
   stageRecords, recordScore, independentCount, MAX_ACTIONS } from "./session.js";
-import { readStore, writeStore, clearStore } from "./storage.js";
+import { openSession, SESSION_KEY, clearStore } from "./storage.js";
 import { reportProgress, clearProgress } from "./progress.js";
 const previous = loadLocal("light-route-v1", {});
 const legacy = previous && typeof previous === "object" && !Array.isArray(previous) ? previous : {};
-let store = readStore(), run, awaitingResume = Boolean(store.last);
+const session = openSession();
+let store = session.read(), run, awaitingResume = Boolean(store.last);
 let seed = store.last?.seed ?? freshSeed(),
   stage = store.last?.stage ?? 1,
   mode = store.last?.mode ?? "practice",
@@ -50,19 +51,34 @@ function opticIcon(piece) {
   }
   return svg;
 }
+function withSessionLock(action) {
+  const locks = globalThis.navigator?.locks;
+  if (!locks) return action();
+  return locks.request(SESSION_KEY, action).catch(() => announce("기록을 저장하지 못했습니다. 현재 화면에서만 진행합니다."));
+}
 function persist() {
-  const oldCount = independentCount(store);
-  const next = rememberRun(store, run);
-  if (!writeStore(next)) {
-    announce("저장할 수 없습니다. 이 화면에서 계속 진행할 수 있습니다.");
-    return;
-  }
-  store = next;
-  const count = independentCount(store);
-  if (runStatus(run) === "complete" && (run.hints === 0 || count !== oldCount)) {
-    const ok = count ? reportProgress(count, TITLES.length) : clearProgress();
-    if (!ok) announce("퍼즐 기록은 저장했습니다. 갤러리 요약은 갱신하지 못했습니다.");
-  }
+  const turn = run;
+  withSessionLock(() => {
+    const oldCount = independentCount(store);
+    const next = session.save(turn);
+    if (!next) {
+      announce("저장할 수 없습니다. 이 화면에서 계속 진행할 수 있습니다.");
+      return;
+    }
+    // Do not rebuild the board a second time for an ordinary rotation.
+    const changed = store.records.length !== next.records.length ||
+      next.records.some((r, i) => r !== store.records[i]) ||
+      next.recent[0]?.seed !== store.recent[0]?.seed ||
+      next.recent[0]?.stage !== store.recent[0]?.stage ||
+      next.recent[0]?.mode !== store.recent[0]?.mode;
+    store = next;
+    const count = independentCount(store);
+    if (runStatus(turn) === "complete" && (turn.hints === 0 || count !== oldCount)) {
+      const ok = count ? reportProgress(count, TITLES.length) : clearProgress();
+      if (!ok) announce("퍼즐 기록은 저장했습니다. 갤러리 요약은 갱신하지 못했습니다.");
+    }
+    if (changed && turn === run) render();
+  });
 }
 function start({ initial = false } = {}) {
   run = createRun(stage, seed, mode);
@@ -296,7 +312,13 @@ for (const button of document.querySelectorAll("[data-practice-stage]")) button.
 };
 $("hint").onclick = () => act({ type: "hint" });
 $("continue").onclick = () => {
-  if (!store.last) return;
+  store = session.read();
+  if (!store.last) {
+    awaitingResume = false;
+    render();
+    announce("이어갈 기록을 찾지 못했습니다. 새 세트를 시작하세요.");
+    return;
+  }
   run = restoreRun(store.last);
   ({ seed, stage, mode } = run);
   awaitingResume = false;
@@ -334,18 +356,19 @@ $("new-puzzle").onclick = () => {
   start();
 };
 $("clear").onclick = () => {
-  if (confirm("이 브라우저의 LIGHT ROUTE 코드·진행·최고 기록을 모두 삭제할까요?")) {
-    const ownCleared = clearStore(), summaryCleared = clearProgress();
-    if (!ownCleared) {
+  if (!confirm("이 브라우저의 LIGHT ROUTE 코드·진행·최고 기록을 모두 삭제할까요?")) return;
+  withSessionLock(() => {
+    if (!clearStore()) {
       announce("일부 기록을 삭제하지 못했습니다. 브라우저 저장 설정을 확인하세요.");
       return;
     }
+    const summaryCleared = clearProgress();
     store = emptyStore();
     for (const k of Object.keys(legacy ?? {})) delete legacy[k];
     seed = freshSeed(); stage = 1; mode = "practice"; awaitingResume = false;
     start({ initial: true });
-    announce(summaryCleared ? "기록을 삭제했습니다." : "퍼즐 기록은 삭제했습니다. 갤러리 요약을 삭제하지 못했습니다.");
-  }
+    announce(summaryCleared ? "기록을 삭제했습니다." : "퍼즐 기록은 삭제했습니다. 갤러리 요약은 삭제하지 못했습니다.");
+  });
 };
 tool(
   "configure_puzzle",
