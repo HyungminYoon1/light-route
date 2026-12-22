@@ -294,6 +294,7 @@ function act(action) {
 function rotate(i) { act({ type: "rotate", index: i }); }
 $("undo").onclick = () => act({ type: "undo" });
 $("board").onkeydown = (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.isComposing || event.keyCode === 229) return;
   const index = Number(event.target.dataset.piece);
   if (!Number.isInteger(index) || !pieces[index]) return;
