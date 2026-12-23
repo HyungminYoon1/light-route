@@ -56,15 +56,27 @@ function withSessionLock(action) {
   if (!locks) return action();
   return locks.request(SESSION_KEY, action).catch(() => announce("기록을 저장하지 못했습니다. 현재 화면에서만 진행합니다."));
 }
-function persist() {
+let conflict;
+$("load-latest").onclick = () => location.reload();
+$("save-current").onclick = () => persist(true);
+function persist(replace = false) {
   const turn = run;
   withSessionLock(() => {
     const oldCount = independentCount(store);
-    const next = session.save(turn);
+    if (conflict && !replace) return;
+    const next = session.save(turn, conflict ? conflict.last : store.last);
+    if (next?.conflict) {
+      conflict = next;
+      $("save-conflict").hidden = false;
+      announce("최신 진행과 달라 자동 저장을 중지했습니다.");
+      return;
+    }
     if (!next) {
       announce("저장할 수 없습니다. 이 화면에서 계속 진행할 수 있습니다.");
       return;
     }
+    conflict = null;
+    $("save-conflict").hidden = true;
     // Do not rebuild the board a second time for an ordinary rotation.
     const changed = store.records.length !== next.records.length ||
       next.records.some((r, i) => r !== store.records[i]) ||
@@ -364,6 +376,8 @@ $("clear").onclick = () => {
       return;
     }
     const summaryCleared = clearProgress();
+    conflict = null;
+    $("save-conflict").hidden = true;
     store = emptyStore();
     for (const k of Object.keys(legacy ?? {})) delete legacy[k];
     seed = freshSeed(); stage = 1; mode = "practice"; awaitingResume = false;

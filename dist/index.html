@@ -38,6 +38,11 @@
         <label for="recent">최근 코드</label>
         <select id="recent"></select>
         <button id="new-puzzle">새 세트</button>
+        <div class="resume-panel" id="save-conflict" hidden>
+  <p role="alert">다른 탭에서 진행을 바꾸거나 삭제해 자동 저장을 멈췄습니다. 이 판으로 이어하기를 교체할 수 있습니다.</p>
+  <button type="button" id="load-latest">최신 기록 다시 열기</button>
+  <button type="button" id="save-current">현재 판으로 교체</button>
+</div>
         <div id="resume-panel" class="resume-panel" hidden>
           <p id="resume-label"></p>
           <button id="continue">이어하기</button>

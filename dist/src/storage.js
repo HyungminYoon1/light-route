@@ -26,10 +26,13 @@ export function openSession(device) {
     read() {
       try { return latest() ?? emptyStore(); } catch { return emptyStore(); }
     },
-    save(run) {
+    save(run, expected) {
       try {
         const current = latest();
         if (!current) return null;
+        if (expected !== undefined && JSON.stringify(expected) !== JSON.stringify(current.last)) {
+          return { conflict: true, last: current.last };
+        }
         const next = rememberRun(current, run);
         if (!writeStore(next, device)) return null;
         baseline = JSON.stringify(next);
