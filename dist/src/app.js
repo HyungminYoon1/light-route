@@ -119,6 +119,14 @@ function start({ initial = false } = {}) {
   }
   render();
 }
+$("levels").addEventListener("focusin", ({ target, currentTarget: list }) => {
+  if (list.scrollWidth <= list.clientWidth || target === list) return;
+  const item = target.getBoundingClientRect(), bounds = list.getBoundingClientRect();
+  const left = item.left - bounds.left - 4, right = item.right - bounds.right + 4;
+  if (left < 0) list.scrollLeft += left;
+  else if (right > 0) list.scrollLeft += right;
+});
+
 function render() {
   ({ puzzle, pieces, moves, hints, highlight } = run);
   completed = runStatus(run) === "complete";
