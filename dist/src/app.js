@@ -92,6 +92,24 @@ function persist(replace = false) {
     if (changed && turn === run) render();
   });
 }
+// Ask before replacing the one resume slot, while the old controls still describe it.
+function startFresh(next = {}) {
+  const current = awaitingResume ? store.last : run;
+  if ((current.moves || current.hints) && (awaitingResume || !completed)) {
+    const message = `${current.stage}단계 · 조작 ${current.moves}회 · 힌트 ${current.hints}회 진행 중입니다. 이어하기 기록을 교체하고 처음부터 시작할까요?`;
+    if (!confirm(message)) {
+      $("mode").value = mode;
+      $("seed").value = seed;
+      $("recent").value = "";
+      return false;
+    }
+  }
+  stage = next.stage ?? stage;
+  seed = next.seed ?? seed;
+  mode = next.mode ?? mode;
+  start();
+  return true;
+}
 function start({ initial = false } = {}) {
   run = createRun(stage, seed, mode);
   if (!initial) {
@@ -154,10 +172,7 @@ function render() {
       b.setAttribute("aria-label", `${i + 1}단계 ${t}, ${CAMPAIGN[Math.floor(i / 3)].name}` + (records(i + 1).some((r) => !r.hints) ? ", 스스로 완료" : records(i + 1).length ? ", 힌트 완료" : ""));
       b.title = `${CAMPAIGN[Math.floor(i / 3)].name} · ${t}`;
       b.setAttribute("aria-pressed", String(stage === i + 1));
-      b.onclick = () => {
-        stage = i + 1;
-        start();
-      };
+      b.onclick = () => startFresh({stage:i+1});
       return b;
     }),
   );
@@ -318,10 +333,9 @@ $("board").onkeydown = (event) => {
   candidates.sort((a, b) => Math.abs(a.x - current.x) + Math.abs(a.y - current.y) - Math.abs(b.x - current.x) - Math.abs(b.y - current.y));
   if (candidates[0]) $("board").querySelector(`[data-piece="${candidates[0].i}"]`)?.focus();
 };
-$("reset").onclick = () => start();
+$("reset").onclick = () => startFresh();
 for (const button of document.querySelectorAll("[data-practice-stage]")) button.onclick = () => {
-  stage = Number(button.dataset.practiceStage);
-  start();
+  startFresh({stage:Number(button.dataset.practiceStage)});
 };
 $("hint").onclick = () => act({ type: "hint" });
 $("continue").onclick = () => {
@@ -338,14 +352,12 @@ $("continue").onclick = () => {
   render();
 };
 $("mode").onchange = () => {
-  mode = $("mode").value;
-  start();
+  startFresh({mode:$("mode").value});
 };
 $("recent").onchange = () => {
   const entry = store.recent.find((e) => e.seed === $("recent").value);
   if (!entry) return;
-  ({ seed, stage, mode } = entry);
-  start();
+  startFresh(entry);
 };
 $("next").onclick = () => {
   if (completed && stage < TITLES.length) {
@@ -356,17 +368,13 @@ $("next").onclick = () => {
 $("seed-form").onsubmit = (event) => {
   event.preventDefault();
   try {
-    seed = cleanSeed($("seed").value);
-    stage = 1;
-    start();
+    startFresh({seed:cleanSeed($("seed").value),stage:1});
   } catch (e) {
     announce(e.message);
   }
 };
 $("new-puzzle").onclick = () => {
-  seed = freshSeed();
-  stage = 1;
-  start();
+  startFresh({seed:freshSeed(),stage:1});
 };
 $("clear").onclick = () => {
   if (!confirm("이 브라우저의 LIGHT ROUTE 코드·진행·최고 기록을 모두 삭제할까요?")) return;
@@ -406,9 +414,7 @@ tool(
     )
       throw Error("Invalid stage");
     const s = cleanSeed(input.seed);
-    stage = input.stage;
-    seed = s;
-    start();
+    if (!startFresh({seed:s,stage:input.stage})) throw Error("진행 중인 판을 유지합니다.");
     return { stage, seed, targets: puzzle.goals.length, moves };
   },
 );
