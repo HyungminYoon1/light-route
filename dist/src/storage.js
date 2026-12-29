@@ -52,6 +52,9 @@ export function writeStore(store, storage) {
     return storage.getItem(SESSION_KEY) === raw;
   } catch { return false; }
 }
+export function removalSnapshot(storage = globalThis.localStorage) {
+  return [storage.getItem(SESSION_KEY), storage.getItem("light-route-v1")];
+}
 export function clearStore(storage) {
   try {
     storage ??= globalThis.localStorage;

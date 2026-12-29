@@ -16,7 +16,7 @@ import {
 } from "./model.js";
 import { createRun, applyAction, restoreRun, runStatus, emptyStore,
   stageRecords, recordScore, independentCount, MAX_ACTIONS } from "./session.js";
-import { openSession, SESSION_KEY, clearStore } from "./storage.js";
+import { openSession, SESSION_KEY, clearStore, removalSnapshot } from "./storage.js";
 import { reportProgress, clearProgress } from "./progress.js";
 const previous = loadLocal("light-route-v1", {});
 const legacy = previous && typeof previous === "object" && !Array.isArray(previous) ? previous : {};
@@ -112,6 +112,7 @@ function startFresh(next = {}) {
 }
 function start({ initial = false } = {}) {
   run = createRun(stage, seed, mode);
+  $("seed").value = seed;
   if (!initial) {
     awaitingResume = false;
     announce("");
@@ -134,7 +135,6 @@ function render() {
   const focusedPiece = document.activeElement?.dataset.piece;
   const focusedStage = document.activeElement?.dataset.stage;
   const result = trace(puzzle, pieces);
-  $("seed").value = seed;
   $("mode").value = mode;
   $("stage-number").textContent = `${stage} / ${TITLES.length}단계 · ${modeName()}`;
   $("stage-title").textContent = puzzle.title;
@@ -356,6 +356,7 @@ $("continue").onclick = () => {
   }
   run = restoreRun(store.last);
   ({ seed, stage, mode } = run);
+  $("seed").value = seed;
   awaitingResume = false;
   render();
 };
@@ -384,9 +385,19 @@ $("seed-form").onsubmit = (event) => {
 $("new-puzzle").onclick = () => {
   startFresh({seed:freshSeed(),stage:1});
 };
-$("clear").onclick = () => {
+$("clear").onclick = async () => {
+  let before;
+  try { before = removalSnapshot(); }
+  catch { announce("저장소를 확인할 수 없어 삭제를 중단했습니다."); return; }
   if (!confirm("이 브라우저의 LIGHT ROUTE 코드·진행·최고 기록을 모두 삭제할까요?")) return;
+  await new Promise(resolve => setTimeout(resolve, 0));
   withSessionLock(() => {
+    try {
+      if (removalSnapshot().some((value, index) => value !== before[index])) {
+        announce("기록이 바뀌어 삭제를 취소했습니다. 새로고침 후 확인하세요.");
+        return;
+      }
+    } catch { announce("저장소를 확인할 수 없어 삭제를 중단했습니다."); return; }
     if (!clearStore()) {
       announce("일부 기록을 삭제하지 못했습니다. 브라우저 저장 설정을 확인하세요.");
       return;
