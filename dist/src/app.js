@@ -17,7 +17,7 @@ import {
 import { createRun, applyAction, restoreRun, runStatus, emptyStore,
   stageRecords, recordScore, independentCount, MAX_ACTIONS } from "./session.js";
 import { openSession, SESSION_KEY, clearStore, removalSnapshot } from "./storage.js";
-import { reportProgress, clearProgress } from "./progress.js";
+import {withProgressLock, reportProgress, clearProgress } from "./progress.js";
 const previous = loadLocal("light-route-v1", {});
 const legacy = previous && typeof previous === "object" && !Array.isArray(previous) ? previous : {};
 const session = openSession();
@@ -51,10 +51,10 @@ function opticIcon(piece) {
   }
   return svg;
 }
-function withSessionLock(action) {
+function withSessionLock(action, publish = true) {
   const locks = globalThis.navigator?.locks;
   if (!locks) return action();
-  return locks.request(SESSION_KEY, action).catch(() => announce("기록을 저장하지 못했습니다. 현재 화면에서만 진행합니다."));
+  return locks.request(SESSION_KEY, () => publish ? withProgressLock(action) : action()).catch(() => announce("기록을 저장하지 못했습니다. 현재 화면에서만 진행합니다."));
 }
 let conflict;
 $("load-latest").onclick = () => location.reload();
@@ -90,7 +90,7 @@ function persist(replace = false) {
       if (!ok) announce("퍼즐 기록은 저장했습니다. 갤러리 요약은 갱신하지 못했습니다.");
     }
     if (changed && turn === run) render();
-  });
+  }, runStatus(turn) === "complete");
 }
 // Ask before replacing the one resume slot, while the old controls still describe it.
 function startFresh(next = {}) {
